@@ -3,7 +3,7 @@
 #
 # Beginning: Player and Course classes (the course stores the par for each hole)
 # Middle:    enter scores hole by hole and show a running total
-# End:       a sorted leaderboard and pandas stats for each hole
+# End:       a sorted leaderboard and a pandas scorecard
 
 import pandas as pd
 
@@ -44,32 +44,16 @@ class Player:
         self.scores.append(strokes)
 
     def get_total(self):
-        # total strokes used for the leaderboard
+        # total strokes so far
         return sum(self.scores)
 
     def to_par(self, course):
         # compare strokes to par for the holes played so far
-        # (uses real strokes, so the handicap does not change this)
         par_so_far = sum(course.pars[:len(self.scores)])
-        return sum(self.scores) - par_so_far
+        return self.get_total() - par_so_far
 
     def __str__(self):
         return self.name
-
-
-class AmateurPlayer(Player):
-    # An amateur is a Player with a handicap.
-    # Their leaderboard total is strokes minus handicap (the "net" score).
-    def __init__(self, name, handicap):
-        super().__init__(name)          # run Player's constructor first
-        self.handicap = handicap
-
-    def get_total(self):
-        # overrides Player.get_total (polymorphism)
-        return sum(self.scores) - self.handicap
-
-    def __str__(self):
-        return self.name + " (hcp " + str(self.handicap) + ")"
 
 
 # ---------------------------------------------------------------
@@ -115,7 +99,7 @@ def bubble_sort_players(players):
 
 def make_course():
     # a 9-hole course so typing scores does not take too long
-    return Course("Bryant Pines", [4, 3, 5, 4, 4, 3, 4, 5, 4])
+    return Course("Canes Golf Course", [4, 3, 5, 4, 4, 3, 4, 5, 4])
 
 
 def make_players_by_typing():
@@ -123,24 +107,18 @@ def make_players_by_typing():
     count = ask_for_int("How many players? ")
     for i in range(count):
         name = input("Name of player " + str(i + 1) + ": ")
-        handicap = ask_for_int("Handicap for " + name + " (0 if none): ")
-        if handicap > 0:
-            players.append(AmateurPlayer(name, handicap))
-        else:
-            players.append(Player(name))
+        players.append(Player(name))
     return players
 
 
 def make_sample_players():
-    return [Player("Ana"), Player("Ben"), AmateurPlayer("Cole", 4), Player("Dee")]
+    return [Player("Michael"), Player("Aidan")]
 
 
 # sample scores: one list per player, one number per hole
 SAMPLE_SCORES = {
-    "Ana":  [4, 3, 6, 4, 5, 3, 4, 5, 4],
-    "Ben":  [5, 4, 5, 4, 4, 2, 5, 6, 4],
-    "Cole": [5, 4, 6, 5, 5, 4, 4, 6, 5],
-    "Dee":  [4, 3, 5, 3, 4, 3, 5, 5, 4],
+    "Michael": [4, 3, 6, 4, 5, 3, 4, 5, 4],
+    "Aidan":   [5, 4, 5, 4, 5, 3, 5, 6, 4],
 }
 
 
@@ -173,17 +151,17 @@ def play_round(course, players, use_sample):
         # running total after this hole
         for player in players:
             print(f"  {player.name}: {player.scores[hole - 1]} on this hole, "
-                  f"total {sum(player.scores)} ({format_to_par(player.to_par(course))})")
+                  f"total {player.get_total()} ({format_to_par(player.to_par(course))})")
 
 
 # ---------------------------------------------------------------
-# PART 4: LEADERBOARD AND PANDAS STATS
+# PART 4: LEADERBOARD AND PANDAS SCORECARD
 # ---------------------------------------------------------------
 
 def print_leaderboard(course, players):
     ranked = bubble_sort_players(players)
     print()
-    print("===== LEADERBOARD (amateurs use net score) =====")
+    print("===== LEADERBOARD =====")
     position = 1
     for player in ranked:
         print(f"{position}. {player}: {player.get_total()} "
@@ -204,42 +182,11 @@ def make_scores_table(course, players):
     return pd.DataFrame(data, index=holes)
 
 
-def make_hole_stats(course, scores_df):
-    # one row per hole: par, average, best and worst score
-    pars, averages, bests, worsts, vs_par = [], [], [], [], []
-
-    hole = 1
-    for label, row in scores_df.iterrows():
-        scores = row.tolist()               # every player's score on this hole
-        par = course.get_par(hole)
-        average = round(sum(scores) / len(scores), 2)
-        pars.append(par)
-        averages.append(average)
-        bests.append(min(scores))
-        worsts.append(max(scores))
-        vs_par.append(round(average - par, 2))
-        hole = hole + 1
-
-    stats = pd.DataFrame({"Par": pars, "Average": averages, "Best": bests,
-                          "Worst": worsts, "Avg vs Par": vs_par},
-                         index=scores_df.index)
-    return stats
-
-
 def print_stats(course, players):
     scores_df = make_scores_table(course, players)
     print()
     print("===== SCORECARD (strokes) =====")
     print(scores_df)
-
-    stats = make_hole_stats(course, scores_df)
-    print()
-    print("===== STATS PER HOLE =====")
-    print(stats)
-
-    print()
-    print("Holes that played over par on average:")
-    print(stats[stats["Avg vs Par"] > 0])
 
 
 # ---------------------------------------------------------------
